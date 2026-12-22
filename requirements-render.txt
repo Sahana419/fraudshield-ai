@@ -1,0 +1,14 @@
+# Production dependencies for FraudShield AI web server (server.py) on Render
+# Slimmed down (excludes Streamlit/PyArrow/Altair/PyDeck) to fit comfortably in 512 MB RAM.
+starlette>=0.40.0
+uvicorn>=0.30.0
+python-multipart>=0.0.12
+numpy>=1.26.0
+pandas>=2.2.0
+scikit-learn>=1.5.0
+scipy>=1.13.0
+lightgbm>=4.5.0
+joblib>=1.4.0
+matplotlib>=3.9.0
+lime>=0.2.0.1
+fpdf2>=2.8.0

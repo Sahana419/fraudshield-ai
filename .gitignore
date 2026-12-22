@@ -1,0 +1,21 @@
+# Python virtual environments & bytecode
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables & secrets
+.env
+.env.local
+
+# Local SQLite runtime database (recreated automatically on startup)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

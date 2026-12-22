@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: fraudshield-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install -r requirements-render.txt
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: FRAUDSHIELD_ADMIN_USER
+        value: admin
+      - key: FRAUDSHIELD_ADMIN_PASSWORD
+        sync: false

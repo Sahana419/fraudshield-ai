@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FraudShield AI — Digital Fraud Detection &amp; XAI</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">FraudShield <span>AI</span></h1>
+          <p class="brand-subtitle">Digital Fraud Detection &amp; Explainable AI</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Main navigation">
+        <button class="nav-tab active" data-view="dashboard" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          Dashboard
+        </button>
+        <button class="nav-tab" data-view="scorer" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
+          Analyze &amp; XAI
+        </button>
+        <button class="nav-tab" data-view="history" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          History
+        </button>
+        <button class="nav-tab" data-view="batch" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line></svg>
+          Batch CSV
+        </button>
+        <button class="nav-tab" data-view="alerts" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+          Alerts
+          <span class="nav-badge" id="openAlertsBadge">0</span>
+        </button>
+        <button class="nav-tab" data-view="metrics" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-3 3"></path></svg>
+          Metrics
+        </button>
+        <button class="nav-tab" data-view="admin" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          Admin &amp; Audit
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="model-pill" id="modelStatusPill">
+          <span class="status-dot"></span>
+          <span id="modelStatusText">Connecting…</span>
+        </div>
+        <button class="icon-btn" id="thresholdToggleBtn" title="Configure Risk Thresholds" aria-label="Configure Risk Thresholds">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line>
+            <line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line>
+            <line x1="17" y1="16" x2="23" y2="16"></line>
+          </svg>
+          <span>Thresholds</span>
+        </button>
+        <button class="auth-btn" id="authHeaderBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+          <span id="authHeaderLabel">Admin Sign In</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Threshold Drawer -->
+    <div class="threshold-drawer hidden" id="thresholdDrawer">
+      <div class="threshold-inner">
+        <div class="threshold-group">
+          <label for="lowThresholdSlider">
+            Low Risk Cutoff (APPROVE &lt;)
+            <strong id="lowThresholdValue">30%</strong>
+          </label>
+          <input type="range" id="lowThresholdSlider" min="0.05" max="0.85" step="0.05" value="0.30" />
+        </div>
+        <div class="threshold-group">
+          <label for="highThresholdSlider">
+            High Risk Cutoff (BLOCK &ge;)
+            <strong id="highThresholdValue">70%</strong>
+          </label>
+          <input type="range" id="highThresholdSlider" min="0.15" max="0.95" step="0.05" value="0.70" />
+        </div>
+        <div class="threshold-hint">
+          <span class="dot dot-low"></span> Low &lt; <span id="hintLow">30%</span>
+          <span class="dot dot-med"></span> Medium <span id="hintMid">30%–70%</span>
+          <span class="dot dot-high"></span> High &ge; <span id="hintHigh">70%</span>
+        </div>
+        <button class="btn-ghost-sm" id="resetThresholdsBtn">Reset Defaults</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 0: DASHBOARD ANALYTICS -->
+    <section id="view-dashboard" class="view-section active">
+      <div class="dash-hero">
+        <div>
+          <h2 class="dash-title">Fraud Intelligence Dashboard</h2>
+          <p class="card-subtitle">Real-time ML telemetry, risk distributions, prevented fraud volume &amp; recent high-risk alerts</p>
+        </div>
+        <div class="dash-hero-actions">
+          <button type="button" class="btn-secondary-sm" id="dashPdfReportBtn">Export PDF Report</button>
+          <button type="button" class="btn-secondary-sm" id="dashCsvReportBtn">Export CSV</button>
+          <button type="button" class="btn-primary-sm" id="dashGoAnalyzeBtn">+ Analyze Transaction</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid kpi-grid-6">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Scored</span>
+          <strong class="kpi-value" id="dashTotal">0</strong>
+          <span class="kpi-sub" id="dashAvgScore">Avg risk: 0.0</span>
+        </div>
+        <div class="kpi-card kpi-high">
+          <span class="kpi-label">High Risk</span>
+          <strong class="kpi-value" id="dashHigh">0</strong>
+          <span class="kpi-sub" id="dashHighRate">0.0% of total</span>
+        </div>
+        <div class="kpi-card kpi-med">
+          <span class="kpi-label">Medium Risk</span>
+          <strong class="kpi-value" id="dashMedium">0</strong>
+          <span class="kpi-sub" id="dashFlaggedRate">0.0% flagged</span>
+        </div>
+        <div class="kpi-card kpi-low">
+          <span class="kpi-label">Low Risk</span>
+          <strong class="kpi-value" id="dashLow">0</strong>
+          <span class="kpi-sub">Approved / normal</span>
+        </div>
+        <div class="kpi-card kpi-open">
+          <span class="kpi-label">Open Flagged</span>
+          <strong class="kpi-value" id="dashOpen">0</strong>
+          <span class="kpi-sub" id="dashBlockedCount">0 blocked</span>
+        </div>
+        <div class="kpi-card kpi-money">
+          <span class="kpi-label">Flagged Volume</span>
+          <strong class="kpi-value kpi-sm" id="dashFlaggedAmount">$0</strong>
+          <span class="kpi-sub" id="dashTotalAmount">of $0 total</span>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h3>Risk Tier Distribution</h3>
+              <p class="card-subtitle">Share of LOW, MEDIUM &amp; HIGH risk predictions</p>
+            </div>
+          </div>
+          <div id="chartTierDonut" class="chart-body chart-donut-wrap"></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h3>Fraud Probability Histogram</h3>
+              <p class="card-subtitle">Distribution across 10% probability buckets</p>
+            </div>
+          </div>
+          <div id="chartProbHist" class="chart-body"></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h3>Risk by Transaction Type</h3>
+              <p class="card-subtitle">Stacked volume split across PaySim channels</p>
+            </div>
+          </div>
+          <div id="chartByType" class="chart-body"></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h3>Alert Resolution Breakdown</h3>
+              <p class="card-subtitle">Workflow status counts across all scored items</p>
+            </div>
+          </div>
+          <div id="chartByStatus" class="chart-body"></div>
+        </div>
+      </div>
+
+      <div class="card chart-card-wide">
+        <div class="card-header">
+          <div>
+            <h3>Activity &amp; Flagged Trend</h3>
+            <p class="card-subtitle">Daily scored volume vs flagged (HIGH + MEDIUM) detections</p>
+          </div>
+          <button type="button" class="btn-ghost-sm" id="dashRefreshBtn">Refresh Analytics</button>
+        </div>
+        <div id="chartTimeline" class="chart-body"></div>
+      </div>
+
+      <div class="card chart-card-wide">
+        <div class="card-header">
+          <div>
+            <h3>Recent High &amp; Medium Risk Alerts</h3>
+            <p class="card-subtitle">Latest flagged transactions awaiting analyst decision</p>
+          </div>
+          <button type="button" class="btn-ghost-sm" id="dashViewAllAlertsBtn">View All Alerts &rarr;</button>
+        </div>
+        <div class="table-wrap">
+          <table class="alerts-table">
+            <thead>
+              <tr>
+                <th>Transaction ID</th>
+                <th>Time</th>
+                <th>Type</th>
+                <th>Amount</th>
+                <th>Fraud Prob.</th>
+                <th>Risk Tier</th>
+                <th>Status</th>
+                <th class="col-actions">Action</th>
+              </tr>
+            </thead>
+            <tbody id="dashRecentTableBody"></tbody>
+          </table>
+        </div>
+        <div id="dashRecentEmpty" class="admin-empty hidden">
+          <p>No flagged transactions yet. Analyze a sample transaction or run a batch CSV to populate analytics.</p>
+          <button type="button" class="btn-secondary-sm" id="dashSeedDemoBtn">Score 3 Demo Transactions</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: TRANSACTION SCORER & XAI -->
+    <section id="view-scorer" class="view-section">
+      <div class="two-col-grid">
+        <!-- LEFT CARD: Transaction Details -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Transaction Details</h2>
+              <p class="card-subtitle">Enter PaySim transaction attributes or load a quick preset</p>
+            </div>
+            <span class="pill-subtle">Live ML Inference</span>
+          </div>
+
+          <div class="preset-row">
+            <button type="button" class="preset-btn preset-high" data-preset="fraud_transfer">
+              Fraud-like Transfer Drain
+            </button>
+            <button type="button" class="preset-btn preset-med" data-preset="fraud_cashout">
+              Fraud-like Cash-Out
+            </button>
+            <button type="button" class="preset-btn preset-low" data-preset="normal_payment">
+              Normal Payment
+            </button>
+          </div>
+
+          <form id="txForm" class="tx-form" novalidate>
+            <div class="form-row">
+              <div class="field field-grow">
+                <label for="txId">Transaction ID</label>
+                <div class="input-with-btn">
+                  <input type="text" id="txId" placeholder="TXN-20261222-1042" required />
+                  <button type="button" class="btn-secondary-sm" id="genTxIdBtn">Auto</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="txTime">Transaction Time</label>
+                <input type="datetime-local" id="txTime" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="txStep">Time Step (Hour)</label>
+                <input type="number" id="txStep" max="744" step="1" value="1" required />
+              </div>
+              <div class="field">
+                <label for="txType">Transaction Type</label>
+                <select id="txType" required>
+                  <option value="TRANSFER">TRANSFER</option>
+                  <option value="CASH_OUT">CASH_OUT</option>
+                  <option value="PAYMENT">PAYMENT</option>
+                  <option value="CASH_IN">CASH_IN</option>
+                  <option value="DEBIT">DEBIT</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="txAmount">Transaction Amount ($)</label>
+              <input type="number" id="txAmount" step="0.01" value="420.50" placeholder="0.00" required />
+            </div>
+
+            <div class="section-divider"><span>Origin Account Balances</span></div>
+            <div class="form-row">
+              <div class="field">
+                <label for="oldBalanceOrg">Origin Old Balance ($)</label>
+                <input type="number" id="oldBalanceOrg" step="0.01" value="12450.00" placeholder="0.00" />
+              </div>
+              <div class="field">
+                <label for="newBalanceOrig">Origin New Balance ($)</label>
+                <input type="number" id="newBalanceOrig" step="0.01" value="12029.50" placeholder="0.00" />
+              </div>
+            </div>
+
+            <div class="section-divider"><span>Destination Account Balances <small>(defaults to 0.00 if unknown)</small></span></div>
+            <div class="form-row">
+              <div class="field">
+                <label for="oldBalanceDest">Destination Old Balance ($)</label>
+                <input type="number" id="oldBalanceDest" step="0.01" value="0.00" placeholder="0.00" />
+              </div>
+              <div class="field">
+                <label for="newBalanceDest">Destination New Balance ($)</label>
+                <input type="number" id="newBalanceDest" step="0.01" value="0.00" placeholder="0.00" />
+              </div>
+            </div>
+
+            <label class="checkbox-inline" style="margin-bottom:0.75rem">
+              <input type="checkbox" id="includeLimeCheckbox" checked />
+              <span>Compute LIME local surrogate explanation alongside TreeSHAP</span>
+            </label>
+
+            <div id="inputWarnings" class="warnings-box hidden" aria-live="polite"></div>
+            <div class="form-error hidden" id="formError"></div>
+
+            <button type="submit" class="btn-analyze" id="analyzeBtn">
+              <span class="btn-spinner hidden" id="analyzeSpinner"></span>
+              <span id="analyzeBtnText">Analyze Transaction</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- RIGHT CARD: AI Analysis Results -->
+        <div class="card card-results">
+          <div class="card-header">
+            <div>
+              <h2>AI Analysis Results</h2>
+              <p class="card-subtitle">Risk assessment, SHAP &amp; LIME explanations, What-If &amp; PDF/CSV reports</p>
+            </div>
+            <div class="header-action-group hidden" id="resultActionBtns">
+              <button type="button" class="btn-secondary-sm" id="downloadTxPdfBtn">PDF Report</button>
+              <button type="button" class="btn-secondary-sm" id="downloadTxCsvBtn">CSV</button>
+              <button type="button" class="btn-ghost-sm" id="jumpToAlertsBtn">Alerts &rarr;</button>
+            </div>
+          </div>
+
+          <!-- Empty State -->
+          <div id="resultsEmpty" class="results-empty">
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <path d="M12 8v4"></path>
+                <path d="M12 16h.01"></path>
+              </svg>
+            </div>
+            <h3>Ready to Score a Transaction</h3>
+            <p>
+              Enter transaction details on the left or pick a preset, then click
+              <strong>Analyze Transaction</strong> to generate a real LightGBM fraud probability,
+              risk tier, dual <strong>SHAP &amp; LIME</strong> explanations, What-If sensitivity checks,
+              customer guidance, and downloadable PDF/CSV reports.
+            </p>
+          </div>
+
+          <!-- Populated Results -->
+          <div id="resultsContent" class="hidden">
+            <div id="analysisWarnings" class="warnings-box hidden" aria-live="polite"></div>
+
+            <!-- Risk Assessment Banner -->
+            <div class="risk-banner" id="riskBanner">
+              <div class="risk-banner-top">
+                <div>
+                  <span class="risk-tier-label" id="riskTierBadge">LOW RISK</span>
+                  <span class="decision-pill" id="decisionBadge">APPROVE</span>
+                </div>
+                <span class="analyzed-tx-ref" id="analyzedTxRef">TXN-0000</span>
+              </div>
+              <p class="risk-reason" id="riskReason"></p>
+            </div>
+
+            <!-- Fraud Probability Bar -->
+            <div class="prob-block">
+              <div class="prob-header">
+                <span class="prob-title">Fraud Probability</span>
+                <span class="prob-value" id="probValue">0.0%</span>
+              </div>
+              <div class="prob-track">
+                <div class="prob-fill" id="probFill" style="width: 0%"></div>
+                <div class="prob-marker" id="lowMarker" title="Low Risk Threshold"></div>
+                <div class="prob-marker prob-marker-high" id="highMarker" title="High Risk Threshold"></div>
+              </div>
+              <div class="prob-scale">
+                <span>0%</span>
+                <span id="scaleLow">30%</span>
+                <span id="scaleHigh">70%</span>
+                <span>100%</span>
+              </div>
+            </div>
+
+            <!-- Model Insights Grid -->
+            <div class="insights-grid">
+              <div class="insight-tile">
+                <span class="insight-label">Confidence</span>
+                <strong class="insight-value" id="insightConfidence">—</strong>
+              </div>
+              <div class="insight-tile">
+                <span class="insight-label">Processing Time</span>
+                <strong class="insight-value" id="insightTime">—</strong>
+              </div>
+              <div class="insight-tile">
+                <span class="insight-label">Model Version</span>
+                <strong class="insight-value insight-mono" id="insightModel">—</strong>
+              </div>
+              <div class="insight-tile">
+                <span class="insight-label">Status</span>
+                <strong class="insight-value"><span class="status-chip" id="insightStatus">—</span></strong>
+              </div>
+            </div>
+
+            <!-- Dual XAI Explanation Panel (SHAP & LIME) -->
+            <div class="subpanel">
+              <div class="subpanel-header">
+                <div>
+                  <h3>AI Explanation (SHAP &amp; LIME)</h3>
+                  <span class="explainer-tag" id="explainerTag">LightGBM Native TreeSHAP</span>
+                </div>
+                <div class="xai-switcher" role="tablist" aria-label="Explanation Method">
+                  <button type="button" class="xai-tab active" data-xai="shap">SHAP</button>
+                  <button type="button" class="xai-tab" data-xai="lime">LIME</button>
+                  <button type="button" class="xai-tab" data-xai="compare">Compare</button>
+                </div>
+              </div>
+
+              <div id="xaiSinglePane">
+                <p id="xaiWarningNote" class="xai-warn-note hidden"></p>
+                <ul class="reasons-list" id="reasonsList"></ul>
+                <div class="shap-legend">
+                  <span><i class="swatch swatch-up"></i> Increases fraud risk</span>
+                  <span><i class="swatch swatch-down"></i> Decreases fraud risk</span>
+                  <span class="base-val-note" id="baseValueNote"></span>
+                </div>
+                <div class="shap-chart" id="shapChart"></div>
+                <div id="limeRulesBox" class="lime-rules hidden"></div>
+              </div>
+
+              <div id="xaiComparePane" class="xai-compare-grid hidden">
+                <div>
+                  <h4 class="compare-col-title">SHAP (Exact TreeSHAP)</h4>
+                  <div class="shap-chart" id="compareShapChart"></div>
+                </div>
+                <div>
+                  <h4 class="compare-col-title">LIME (Local Surrogate)</h4>
+                  <div class="shap-chart" id="compareLimeChart"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- What-If Counterfactual Helper -->
+            <div class="subpanel whatif-panel" id="whatIfPanel">
+              <div class="subpanel-header">
+                <div>
+                  <h3>What-If Counterfactual Helper</h3>
+                  <p class="guidance-headline">Real model sensitivity checks showing how feature changes shift risk</p>
+                </div>
+                <span class="pill-subtle">Counterfactual</span>
+              </div>
+              <div id="whatIfList" class="whatif-list"></div>
+            </div>
+
+            <!-- Customer Guidance Panel -->
+            <div class="subpanel guidance-panel" id="guidancePanel">
+              <div class="subpanel-header">
+                <div>
+                  <h3>Customer Guidance</h3>
+                  <p class="guidance-headline" id="guidanceHeadline"></p>
+                </div>
+                <button type="button" class="btn-copy" id="copyGuidanceBtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  <span id="copyGuidanceText">Copy Guidance</span>
+                </button>
+              </div>
+              <ul class="guidance-steps" id="guidanceSteps"></ul>
+            </div>
+
+            <details class="model-card-mini">
+              <summary>Model Card &amp; Limitations</summary>
+              <div id="miniModelCardBody" class="mini-card-body"></div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: TRANSACTION HISTORY -->
+    <section id="view-history" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Transaction History</h2>
+            <p class="card-subtitle">Complete searchable archive of all scored transactions persisted in <code>data/alerts.db</code></p>
+          </div>
+          <div class="header-action-group">
+            <button type="button" class="btn-secondary-sm" id="historyPdfBtn">Export PDF</button>
+            <button type="button" class="btn-secondary-sm" id="historyCsvBtn">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="admin-toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
+            <input type="text" id="historySearch" placeholder="Search by Transaction ID, type, or note…" />
+          </div>
+          <select id="historyTypeFilter" aria-label="Filter by transaction type">
+            <option value="ALL">All Types</option>
+            <option value="TRANSFER">TRANSFER</option>
+            <option value="CASH_OUT">CASH_OUT</option>
+            <option value="PAYMENT">PAYMENT</option>
+            <option value="CASH_IN">CASH_IN</option>
+            <option value="DEBIT">DEBIT</option>
+          </select>
+          <select id="historyRiskFilter" aria-label="Filter by risk tier">
+            <option value="ALL">All Risk Levels</option>
+            <option value="HIGH">High Risk</option>
+            <option value="MEDIUM">Medium Risk</option>
+            <option value="LOW">Low Risk</option>
+          </select>
+          <input type="date" id="historyDateFrom" class="date-input" aria-label="From date" title="From date" />
+          <input type="date" id="historyDateTo" class="date-input" aria-label="To date" title="To date" />
+        </div>
+
+        <div class="table-wrap">
+          <table class="alerts-table">
+            <thead>
+              <tr>
+                <th>Transaction ID</th>
+                <th>Time</th>
+                <th>Type</th>
+                <th>Amount</th>
+                <th>Fraud Prob.</th>
+                <th>Risk Tier</th>
+                <th>Decision</th>
+                <th>Status</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="historyEmptyState" class="admin-empty hidden">
+          <p>No scored transactions match your current filters.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: BATCH CSV SCORING -->
+    <section id="view-batch" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>CSV Batch Detection &amp; Export</h2>
+            <p class="card-subtitle">
+              Upload a CSV of PaySim transactions to score in batch with LightGBM + vectorized native TreeSHAP
+            </p>
+          </div>
+          <a class="btn-secondary-sm" href="/api/batch/sample" download="sample_transactions.csv">Download Sample CSV</a>
+        </div>
+
+        <form id="batchForm" class="batch-controls">
+          <div class="batch-file-wrap">
+            <input type="file" id="batchFileInput" accept=".csv,text/csv" required />
+            <span class="batch-hint">
+              Required columns: <code>step, type, amount, oldbalanceOrg, newbalanceOrig, oldbalanceDest, newbalanceDest</code>
+              (optional: <code>transaction_id, timestamp</code>). Max 5,000 rows per batch.
+            </span>
+          </div>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="batchPersistCheckbox" checked />
+            <span>Save HIGH/MEDIUM alerts to persistent Fraud Alerts queue</span>
+          </label>
+          <button type="submit" class="btn-analyze btn-batch-submit" id="batchScoreBtn">
+            <span class="btn-spinner hidden" id="batchSpinner"></span>
+            <span id="batchBtnText">Score Batch CSV</span>
+          </button>
+        </form>
+
+        <div class="form-error hidden" id="batchError"></div>
+      </div>
+
+      <div id="batchResultsWrap" class="hidden">
+        <div class="kpi-grid batch-kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Scored</span>
+            <strong class="kpi-value" id="batchTotal">0</strong>
+          </div>
+          <div class="kpi-card kpi-high">
+            <span class="kpi-label">High Risk</span>
+            <strong class="kpi-value" id="batchHigh">0</strong>
+          </div>
+          <div class="kpi-card kpi-med">
+            <span class="kpi-label">Medium Risk</span>
+            <strong class="kpi-value" id="batchMedium">0</strong>
+          </div>
+          <div class="kpi-card kpi-low">
+            <span class="kpi-label">Low Risk</span>
+            <strong class="kpi-value" id="batchLow">0</strong>
+          </div>
+          <div class="kpi-card kpi-open">
+            <span class="kpi-label">Processing Time</span>
+            <strong class="kpi-value kpi-sm" id="batchTime">0 ms</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Batch Scoring Results</h3>
+              <p class="card-subtitle" id="batchMetaSubtitle"></p>
+            </div>
+            <div class="header-action-group">
+              <button type="button" class="btn-secondary-sm" id="downloadBatchPdfBtn">Download Batch PDF</button>
+              <button type="button" class="btn-secondary-sm" id="downloadBatchCsvBtn">Download Scored CSV</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="alerts-table">
+              <thead>
+                <tr>
+                  <th>Transaction ID</th>
+                  <th>Type</th>
+                  <th>Amount</th>
+                  <th>Fraud Prob.</th>
+                  <th>Risk Tier</th>
+                  <th>Decision</th>
+                  <th>Top TreeSHAP Features</th>
+                  <th>Warnings</th>
+                </tr>
+              </thead>
+              <tbody id="batchTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: FRAUD ALERTS QUEUE -->
+    <section id="view-alerts" class="view-section">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Flagged</span>
+          <strong class="kpi-value" id="kpiFlagged">0</strong>
+        </div>
+        <div class="kpi-card kpi-high">
+          <span class="kpi-label">High Risk</span>
+          <strong class="kpi-value" id="kpiHigh">0</strong>
+        </div>
+        <div class="kpi-card kpi-med">
+          <span class="kpi-label">Medium Risk</span>
+          <strong class="kpi-value" id="kpiMedium">0</strong>
+        </div>
+        <div class="kpi-card kpi-open">
+          <span class="kpi-label">Open Alerts</span>
+          <strong class="kpi-value" id="kpiOpen">0</strong>
+        </div>
+        <div class="kpi-card kpi-low">
+          <span class="kpi-label">Blocked / Cleared</span>
+          <strong class="kpi-value" id="kpiResolved">0</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Fraud Alerts Queue (HIGH &amp; MEDIUM Risk)</h2>
+            <p class="card-subtitle">Analyst decision actions require sign-in and are recorded in the Audit Log</p>
+          </div>
+          <div class="header-action-group">
+            <button type="button" class="btn-secondary-sm" id="exportAlertsPdfBtn">Export PDF</button>
+            <button type="button" class="btn-secondary-sm" id="exportCsvBtn">Export CSV</button>
+            <button type="button" class="btn-ghost-sm btn-danger-ghost" id="clearHistoryBtn">Clear All</button>
+          </div>
+        </div>
+
+        <div class="admin-toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
+            <input type="text" id="adminSearch" placeholder="Search flagged Transaction ID, type, or note…" />
+          </div>
+          <select id="adminRiskFilter" aria-label="Filter by risk level">
+            <option value="ALL">High &amp; Medium</option>
+            <option value="HIGH">High Risk Only</option>
+            <option value="MEDIUM">Medium Risk Only</option>
+          </select>
+          <select id="adminStatusFilter" aria-label="Filter by status">
+            <option value="ALL">All Statuses</option>
+            <option value="Open">Open</option>
+            <option value="Approved">Approved</option>
+            <option value="Verified">Verified</option>
+            <option value="Blocked">Blocked</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table class="alerts-table">
+            <thead>
+              <tr>
+                <th>Transaction ID</th>
+                <th>Time</th>
+                <th>Type</th>
+                <th>Amount</th>
+                <th>Fraud Prob.</th>
+                <th>Risk Level</th>
+                <th>Status</th>
+                <th>Notes</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="alertsTableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="adminEmptyState" class="admin-empty hidden">
+          <p>No flagged fraud alerts match your filters. Analyze a high-risk transaction in <strong>Analyze &amp; XAI</strong> or seed a demo batch.</p>
+          <button type="button" class="btn-secondary-sm" id="seedDemoBtn">Score Sample Demo Batch</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: MODEL METRICS & MODEL CARD -->
+    <section id="view-metrics" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Model Comparison &amp; Evaluation</h2>
+            <p class="card-subtitle">Selected by PR-AUC (Average Precision) to prioritize rare fraud detection on PaySim</p>
+          </div>
+          <span class="pill-subtle" id="bestModelBadge">—</span>
+        </div>
+        <div id="modelCompareChart" class="chart-body" style="margin-bottom:1.1rem"></div>
+        <div class="table-wrap">
+          <table class="alerts-table metrics-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>PR-AUC</th>
+                <th>ROC-AUC</th>
+                <th>Recall</th>
+                <th>Precision</th>
+                <th>F1</th>
+                <th>Accuracy</th>
+                <th>Train Time</th>
+              </tr>
+            </thead>
+            <tbody id="metricsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card model-card-section">
+        <div class="card-header">
+          <div>
+            <h2>Model Card &amp; Limitations</h2>
+            <p class="card-subtitle">Saved artifact inventory, dual SHAP &amp; LIME explainability, PaySim constraints &amp; oversight</p>
+          </div>
+          <button type="button" class="btn-secondary-sm" id="reloadModelsBtn">Reload Models</button>
+        </div>
+        <div id="modelCardGrid" class="model-card-grid"></div>
+      </div>
+
+      <div class="plots-grid">
+        <div class="card plot-card">
+          <h3>Confusion Matrix (Best Model)</h3>
+          <img id="cmPlotImg" src="" alt="Confusion Matrix" class="plot-img hidden" />
+          <p class="plot-missing hidden" id="cmPlotMissing">confusion_matrix.png not found in models/</p>
+        </div>
+        <div class="card plot-card">
+          <h3>Precision–Recall Curve Comparison</h3>
+          <img id="prPlotImg" src="" alt="Precision-Recall Curve" class="plot-img hidden" />
+          <p class="plot-missing hidden" id="prPlotMissing">pr_curve.png not found in models/</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: ADMIN AUTHENTICATION & AUDIT LOGS -->
+    <section id="view-admin" class="view-section">
+      <!-- Locked / Login Gate -->
+      <div id="adminLockedPanel" class="card auth-gate-card">
+        <div class="auth-gate-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+        </div>
+        <h2>Admin Authentication Required</h2>
+        <p class="card-subtitle" style="max-width:460px;margin:0.35rem auto 1.25rem">
+          Sign in with an administrator account to inspect immutable audit logs, manage analyst accounts, clear history, and reload models.
+        </p>
+        <button type="button" class="btn-analyze" id="openLoginFromGateBtn" style="max-width:240px;margin:0 auto">Sign In as Admin</button>
+        <p class="auth-hint-inline">Default local admin: <code>admin</code> / <code>FraudShield@2026</code></p>
+      </div>
+
+      <!-- Unlocked Admin Console -->
+      <div id="adminConsolePanel" class="hidden">
+        <div class="two-col-grid-uneven">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Active Session</h2>
+                <p class="card-subtitle">Authenticated with PBKDF2-HMAC-SHA256 &amp; HttpOnly session cookie</p>
+              </div>
+              <button type="button" class="btn-ghost-sm btn-danger-ghost" id="adminLogoutBtn">Sign Out</button>
+            </div>
+            <div class="session-summary">
+              <div><span class="insight-label">User</span><strong id="sessionUserName">—</strong></div>
+              <div><span class="insight-label">Role</span><strong id="sessionUserRole">—</strong></div>
+              <div><span class="insight-label">Expires</span><strong id="sessionExpiry">—</strong></div>
+            </div>
+            <div class="section-divider"><span>Change Password</span></div>
+            <form id="changePwForm" class="tx-form">
+              <div class="form-row">
+                <div class="field">
+                  <label for="curPw">Current Password</label>
+                  <input type="password" id="curPw" required />
+                </div>
+                <div class="field">
+                  <label for="newPw">New Password (min 6 chars)</label>
+                  <input type="password" id="newPw" minlength="6" required />
+                </div>
+              </div>
+              <button type="submit" class="btn-secondary-sm" style="align-self:flex-start">Update Password</button>
+            </form>
+          </div>
+
+          <div class="card" id="userMgmtCard">
+            <div class="card-header">
+              <div>
+                <h2>User Management</h2>
+                <p class="card-subtitle">Create analyst or administrator accounts</p>
+              </div>
+            </div>
+            <form id="createUserForm" class="tx-form" style="margin-bottom:1rem">
+              <div class="form-row">
+                <div class="field">
+                  <label for="newUsername">Username</label>
+                  <input type="text" id="newUsername" placeholder="analyst1" required />
+                </div>
+                <div class="field">
+                  <label for="newDisplayName">Display Name</label>
+                  <input type="text" id="newDisplayName" placeholder="Alex Rivera" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="newUserPassword">Password</label>
+                  <input type="password" id="newUserPassword" minlength="6" placeholder="Min 6 chars" required />
+                </div>
+                <div class="field">
+                  <label for="newUserRole">Role</label>
+                  <select id="newUserRole">
+                    <option value="analyst">Analyst</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="btn-secondary-sm" style="align-self:flex-start">Add User</button>
+            </form>
+            <div class="table-wrap">
+              <table class="alerts-table">
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Last Login</th>
+                    <th class="col-actions">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card chart-card-wide" id="auditLogsCard">
+          <div class="card-header">
+            <div>
+              <h2>Immutable Audit Logs</h2>
+              <p class="card-subtitle">Tracks logins, analyses, batch runs, status changes, report exports &amp; admin events</p>
+            </div>
+            <div class="header-action-group">
+              <button type="button" class="btn-secondary-sm" id="refreshAuditBtn">Refresh</button>
+              <button type="button" class="btn-secondary-sm" id="exportAuditCsvBtn">Export CSV</button>
+            </div>
+          </div>
+          <div class="admin-toolbar">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
+              <input type="text" id="auditSearch" placeholder="Search actor, target ID, action, or details…" />
+            </div>
+            <select id="auditActionFilter" aria-label="Filter by audit action">
+              <option value="ALL">All Actions</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="alerts-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Actor</th>
+                  <th>Role</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Details</th>
+                  <th>IP</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Admin Login Modal -->
+  <div id="loginModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="loginModalTitle">Sign In to FraudShield Admin</h3>
+        <button type="button" class="modal-close" id="closeLoginModalBtn" aria-label="Close">&times;</button>
+      </div>
+      <p class="card-subtitle" style="margin-bottom:1rem">
+        Authenticate to manage fraud alerts, view audit logs, export admin records, and manage users.
+      </p>
+      <form id="loginForm" class="tx-form">
+        <div class="field">
+          <label for="loginUsername">Username</label>
+          <input type="text" id="loginUsername" autocomplete="username" value="admin" required />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" autocomplete="current-password" placeholder="Enter password" required />
+        </div>
+        <div id="loginError" class="form-error hidden"></div>
+        <button type="submit" class="btn-analyze" id="loginSubmitBtn">Sign In</button>
+      </form>
+      <p class="auth-hint-inline" style="margin-top:0.9rem">
+        Local demo credentials: <code>admin</code> / <code>FraudShield@2026</code>
+      </p>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
