@@ -15,9 +15,17 @@ Features:
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import os
+
+# Prevent OpenMP / OpenBLAS thread deadlocks on single-vCPU cloud containers (e.g. Render Free tier).
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+
 import sys
 import time
 import warnings
@@ -1532,18 +1540,28 @@ routes = [
     Mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static"),
 ]
 
-app = Starlette(debug=False, routes=routes)
+@contextlib.asynccontextmanager
+async def _lifespan(_app: Starlette):
+    """Initialize SQLite schema & pre-load read-only model artifacts with flushed logs."""
+    t0 = time.perf_counter()
+    print("[startup] Initializing SQLite alerts DB...", flush=True)
+    init_db()
+    print("[startup] Initializing auth & audit DB...", flush=True)
+    init_auth_db()
+    print("[startup] Loading ML artifacts read-only...", flush=True)
+    bundle = _load_bundle()
+    elapsed = round(time.perf_counter() - t0, 2)
+    print(f"[startup] Ready (is_ready={bundle.is_ready}) in {elapsed}s", flush=True)
+    yield
+
+
+app = Starlette(debug=False, routes=routes, lifespan=_lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Initialize SQLite schema (alerts + users + sessions + audit_logs) & load read-only model.
-init_db()
-init_auth_db()
-_load_bundle()
 
 
 if __name__ == "__main__":
