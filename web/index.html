@@ -740,13 +740,47 @@
       </div>
     </section>
 
-    <!-- VIEW 5: MODEL METRICS & MODEL CARD -->
+    <!-- VIEW 5: MODEL METRICS, THRESHOLD OPTIMIZER & INDEPENDENT TEST -->
     <section id="view-metrics" class="view-section">
+      <!-- Best Model KPI Strip -->
+      <div class="kpi-grid kpi-grid-6" style="margin-bottom:1.15rem">
+        <div class="kpi-card kpi-open">
+          <span class="kpi-label">PR-AUC (Best)</span>
+          <strong class="kpi-value kpi-sm" id="metPrAuc">—</strong>
+          <span class="kpi-sub">Rare-fraud ranking</span>
+        </div>
+        <div class="kpi-card kpi-low">
+          <span class="kpi-label">ROC-AUC</span>
+          <strong class="kpi-value kpi-sm" id="metRocAuc">—</strong>
+          <span class="kpi-sub">Overall separation</span>
+        </div>
+        <div class="kpi-card kpi-med">
+          <span class="kpi-label">Recall</span>
+          <strong class="kpi-value kpi-sm" id="metRecall">—</strong>
+          <span class="kpi-sub">Fraud detection rate</span>
+        </div>
+        <div class="kpi-card kpi-high">
+          <span class="kpi-label">Precision</span>
+          <strong class="kpi-value kpi-sm" id="metPrecision">—</strong>
+          <span class="kpi-sub">Alert accuracy</span>
+        </div>
+        <div class="kpi-card kpi-money">
+          <span class="kpi-label">F1-Score</span>
+          <strong class="kpi-value kpi-sm" id="metF1">—</strong>
+          <span class="kpi-sub">P / R balance</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Accuracy</span>
+          <strong class="kpi-value kpi-sm" id="metAccuracy">—</strong>
+          <span class="kpi-sub">Default thr 0.50</span>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-header">
           <div>
             <h2>Model Comparison &amp; Evaluation</h2>
-            <p class="card-subtitle">Selected by PR-AUC (Average Precision) to prioritize rare fraud detection on PaySim</p>
+            <p class="card-subtitle">Compares LightGBM, XGBoost, Random Forest &amp; Logistic Regression — selected by PR-AUC &amp; ROC-AUC</p>
           </div>
           <span class="pill-subtle" id="bestModelBadge">—</span>
         </div>
@@ -754,7 +788,7 @@
         <div class="table-wrap">
           <table class="alerts-table metrics-table">
             <thead>
-              <tr>
+              <tr id="metricsTableHeadRow">
                 <th>Model</th>
                 <th>PR-AUC</th>
                 <th>ROC-AUC</th>
@@ -767,6 +801,60 @@
             </thead>
             <tbody id="metricsTableBody"></tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- Independent Test Dataset Evaluator & Threshold Optimizer -->
+      <div class="card model-card-section">
+        <div class="card-header">
+          <div>
+            <h2>Threshold Optimizer &amp; Independent Test Dataset Evaluation</h2>
+            <p class="card-subtitle">
+              Upload any untouched labeled PaySim CSV (with <code>isFraud</code> 0/1) to measure real PR-AUC, ROC-AUC, FPR, FNR, and optimize the decision threshold to slash false positives
+            </p>
+          </div>
+          <span class="pill-subtle">Read-Only Evaluation</span>
+        </div>
+        <form id="evalForm" class="eval-controls">
+          <input type="file" id="evalFileInput" accept=".csv,text/csv" required />
+          <label class="eval-thr-label" for="evalThresholdSlider">
+            Evaluate at Threshold: <strong id="evalThresholdVal">0.50</strong>
+            <input type="range" id="evalThresholdSlider" min="0.05" max="0.95" step="0.01" value="0.50" />
+          </label>
+          <button type="submit" class="btn-primary-sm" id="evalSubmitBtn">Evaluate Test Dataset</button>
+        </form>
+        <div class="form-error hidden" id="evalError" style="margin-top:0.75rem"></div>
+
+        <div id="evalResultsWrap" class="hidden" style="margin-top:1.1rem">
+          <p class="card-subtitle" id="evalDatasetSummary" style="margin-bottom:0.85rem"></p>
+
+          <div class="eval-compare-grid">
+            <div class="eval-box" id="evalBoxDefault">
+              <h4>Default Threshold (0.50)</h4>
+              <div id="evalDefaultStats" class="eval-stats"></div>
+            </div>
+            <div class="eval-box eval-box-best" id="evalBoxOptF1">
+              <h4>Optimal F1 (Reduces False Positives)</h4>
+              <div id="evalOptF1Stats" class="eval-stats"></div>
+              <button type="button" class="btn-primary-sm" id="applyOptF1Btn" style="margin-top:0.65rem">Apply Optimal Threshold</button>
+            </div>
+            <div class="eval-box eval-box-recall" id="evalBoxOptF2">
+              <h4>Recall-Focused (F2 Optimal)</h4>
+              <div id="evalOptF2Stats" class="eval-stats"></div>
+              <button type="button" class="btn-secondary-sm" id="applyOptF2Btn" style="margin-top:0.65rem">Apply F2 Threshold</button>
+            </div>
+          </div>
+
+          <div class="plots-grid" style="margin-top:1rem">
+            <div class="mc-box">
+              <h4>Threshold Optimization Curve (Precision / Recall / F1 vs Threshold)</h4>
+              <div id="evalSweepChart" class="chart-body"></div>
+            </div>
+            <div class="mc-box">
+              <h4 id="evalCmTitle">Confusion Matrix (Selected Threshold)</h4>
+              <div id="evalCmGrid" class="eval-cm-grid"></div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -783,7 +871,7 @@
 
       <div class="plots-grid">
         <div class="card plot-card">
-          <h3>Confusion Matrix (Best Model)</h3>
+          <h3>Confusion Matrix (Default 0.50)</h3>
           <img id="cmPlotImg" src="" alt="Confusion Matrix" class="plot-img hidden" />
           <p class="plot-missing hidden" id="cmPlotMissing">confusion_matrix.png not found in models/</p>
         </div>
@@ -791,6 +879,14 @@
           <h3>Precision–Recall Curve Comparison</h3>
           <img id="prPlotImg" src="" alt="Precision-Recall Curve" class="plot-img hidden" />
           <p class="plot-missing hidden" id="prPlotMissing">pr_curve.png not found in models/</p>
+        </div>
+        <div class="card plot-card hidden" id="rocPlotCard">
+          <h3>ROC Curve Comparison</h3>
+          <img id="rocPlotImg" src="" alt="ROC Curve" class="plot-img" />
+        </div>
+        <div class="card plot-card hidden" id="thrPlotCard">
+          <h3>Threshold Optimization Curve</h3>
+          <img id="thrPlotImg" src="" alt="Threshold Curve" class="plot-img" />
         </div>
       </div>
     </section>

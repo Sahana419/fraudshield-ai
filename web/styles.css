@@ -1782,3 +1782,97 @@ html, body {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Threshold Optimizer & Independent Test Evaluation */
+.eval-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.9rem 1rem;
+  border: 1px dashed var(--indigo-border);
+  border-radius: 12px;
+  background: rgba(99, 102, 241, 0.06);
+}
+.eval-controls input[type="file"] {
+  color: var(--text);
+  font-size: 0.82rem;
+}
+.eval-thr-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+.eval-thr-label input[type="range"] {
+  width: 130px;
+  accent-color: var(--indigo);
+}
+.eval-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.95rem;
+}
+.eval-box {
+  background: rgba(8, 13, 26, 0.55);
+  border: 1px solid var(--border-soft);
+  border-radius: 11px;
+  padding: 0.95rem 1rem;
+}
+.eval-box h4 {
+  margin: 0 0 0.55rem;
+  font-size: 0.86rem;
+  color: #e2e8f0;
+}
+.eval-box-best {
+  border-color: var(--low-border);
+  background: rgba(6, 78, 59, 0.16);
+}
+.eval-box-recall {
+  border-color: var(--med-border);
+  background: rgba(120, 53, 15, 0.14);
+}
+.eval-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem 0.65rem;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+.eval-stats strong {
+  color: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.eval-cm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin-top: 0.45rem;
+}
+.cm-cell {
+  border-radius: 10px;
+  padding: 0.95rem 0.75rem;
+  text-align: center;
+  border: 1px solid var(--border-soft);
+}
+.cm-cell .cm-label {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.25rem;
+}
+.cm-cell .cm-val {
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.cm-tn { background: rgba(16, 185, 129, 0.14); border-color: var(--low-border); color: #6ee7b7; }
+.cm-tp { background: rgba(99, 102, 241, 0.18); border-color: var(--indigo-border); color: #c7d2fe; }
+.cm-fp { background: rgba(245, 158, 11, 0.14); border-color: var(--med-border); color: #fcd34d; }
+.cm-fn { background: rgba(239, 68, 68, 0.16); border-color: var(--high-border); color: #fca5a5; }
+@media (max-width: 1080px) {
+  .eval-compare-grid {
+    grid-template-columns: 1fr;
+  }
+}

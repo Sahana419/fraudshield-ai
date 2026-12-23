@@ -1468,16 +1468,47 @@ async function loadMetrics() {
     if (data.model_card) renderModelCard(data.model_card);
     const rows = data.metrics || [];
     const tbody = $("metricsTableBody");
+    const headRow = $("metricsTableHeadRow");
     if (rows.length) {
       let bestIdx = 0;
       rows.forEach((r, idx) => {
         if (Number(r.PR_AUC || 0) > Number(rows[bestIdx].PR_AUC || 0)) bestIdx = idx;
       });
-      $("bestModelBadge").textContent = `Best: ${rows[bestIdx].Model}`;
+      const best = rows[bestIdx];
+      $("bestModelBadge").textContent = `Best: ${best.Model}`;
+      if ($("metPrAuc")) $("metPrAuc").textContent = Number(best.PR_AUC || 0).toFixed(4);
+      if ($("metRocAuc")) $("metRocAuc").textContent = Number(best.ROC_AUC || 0).toFixed(4);
+      if ($("metRecall")) $("metRecall").textContent = `${(Number(best.Recall || 0) * 100).toFixed(2)}%`;
+      if ($("metPrecision")) $("metPrecision").textContent = `${(Number(best.Precision || 0) * 100).toFixed(2)}%`;
+      if ($("metF1")) $("metF1").textContent = `${(Number(best.F1 || 0) * 100).toFixed(2)}%`;
+      if ($("metAccuracy")) $("metAccuracy").textContent = `${(Number(best.Accuracy || 0) * 100).toFixed(2)}%`;
+
+      const hasExt = rows[0].Opt_Threshold !== undefined && rows[0].FPR !== undefined;
+      if (headRow) {
+        headRow.innerHTML = hasExt
+          ? `<th>Model</th><th>PR-AUC</th><th>ROC-AUC</th><th>Recall</th><th>Precision</th><th>F1</th><th>FPR</th><th>FNR</th><th>Opt. Thr</th><th>Opt. F1</th><th>Opt. P/R</th><th>Time</th>`
+          : `<th>Model</th><th>PR-AUC</th><th>ROC-AUC</th><th>Recall</th><th>Precision</th><th>F1</th><th>Accuracy</th><th>Train Time</th>`;
+      }
       renderModelComparisonChart(rows);
       tbody.innerHTML = rows
-        .map(
-          (r, idx) => `
+        .map((r, idx) =>
+          hasExt
+            ? `
+          <tr class="${idx === bestIdx ? "best-row" : ""}">
+            <td class="tx-mono">${escapeHtml(r.Model)}${idx === bestIdx ? " ★" : ""}</td>
+            <td><strong>${Number(r.PR_AUC || 0).toFixed(4)}</strong></td>
+            <td>${Number(r.ROC_AUC || 0).toFixed(4)}</td>
+            <td>${(Number(r.Recall || 0) * 100).toFixed(1)}%</td>
+            <td>${(Number(r.Precision || 0) * 100).toFixed(1)}%</td>
+            <td>${(Number(r.F1 || 0) * 100).toFixed(1)}%</td>
+            <td>${(Number(r.FPR || 0) * 100).toFixed(2)}%</td>
+            <td>${(Number(r.FNR || 0) * 100).toFixed(1)}%</td>
+            <td class="tx-mono">${Number(r.Opt_Threshold || 0.5).toFixed(2)}</td>
+            <td><strong>${(Number(r.Opt_F1 || 0) * 100).toFixed(1)}%</strong></td>
+            <td class="tx-mono">${(Number(r.Opt_Precision || 0) * 100).toFixed(0)}% / ${(Number(r.Opt_Recall || 0) * 100).toFixed(0)}%</td>
+            <td>${Number(r.Train_Time_Sec || 0).toFixed(2)}s</td>
+          </tr>`
+            : `
           <tr class="${idx === bestIdx ? "best-row" : ""}">
             <td class="tx-mono">${escapeHtml(r.Model)}${idx === bestIdx ? " ★" : ""}</td>
             <td><strong>${Number(r.PR_AUC || 0).toFixed(4)}</strong></td>
@@ -1487,8 +1518,7 @@ async function loadMetrics() {
             <td>${Number(r.F1 || 0).toFixed(4)}</td>
             <td>${Number(r.Accuracy || 0).toFixed(4)}</td>
             <td>${Number(r.Train_Time_Sec || 0).toFixed(2)}s</td>
-          </tr>
-        `
+          </tr>`
         )
         .join("");
     } else {
@@ -1507,9 +1537,138 @@ async function loadMetrics() {
       $("prPlotImg").classList.remove("hidden");
       $("prPlotMissing").classList.add("hidden");
     }
+    const rocUrl = data.plots?.["roc_curve.png"];
+    if (rocUrl && $("rocPlotCard")) {
+      $("rocPlotImg").src = rocUrl;
+      $("rocPlotCard").classList.remove("hidden");
+    }
+    const thrUrl = data.plots?.["threshold_curve.png"];
+    if (thrUrl && $("thrPlotCard")) {
+      $("thrPlotImg").src = thrUrl;
+      $("thrPlotCard").classList.remove("hidden");
+    }
   } catch {
     showToast("Could not load model metrics.");
   }
+}
+
+/* Independent Test Dataset Evaluator & Threshold Optimizer */
+let _lastEvalData = null;
+
+function _renderEvalStatsBox(elId, m, extraLine = "") {
+  const el = $(elId);
+  if (!el || !m) return;
+  el.innerHTML = `
+    <span>Threshold: <strong>${Number(m.threshold).toFixed(2)}</strong></span>
+    <span>F1-Score: <strong>${(m.f1 * 100).toFixed(2)}%</strong></span>
+    <span>Precision: <strong>${(m.precision * 100).toFixed(2)}%</strong></span>
+    <span>Recall: <strong>${(m.recall * 100).toFixed(2)}%</strong></span>
+    <span>FPR: <strong>${(m.fpr * 100).toFixed(2)}%</strong></span>
+    <span>FNR: <strong>${(m.fnr * 100).toFixed(2)}%</strong></span>
+    <span>False Pos.: <strong>${m.fp}</strong></span>
+    <span>False Neg.: <strong>${m.fn}</strong></span>
+    ${extraLine ? `<span style="grid-column:1/-1;color:#6ee7b7;margin-top:0.2rem">${escapeHtml(extraLine)}</span>` : ""}
+  `;
+}
+
+function _renderEvalSweepSvg(sweep, optThr, curThr) {
+  const el = $("evalSweepChart");
+  if (!el || !sweep || !sweep.length) return;
+  const W = 520, H = 210, padL = 38, padR = 16, padT = 16, padB = 34;
+  const cw = W - padL - padR, ch = H - padT - padB;
+  const tx = (t) => padL + ((t - 0.05) / 0.90) * cw;
+  const ty = (v) => padT + (1 - Math.max(0, Math.min(1, v))) * ch;
+  const poly = (key, color, w = 2.2) =>
+    `<polyline fill="none" stroke="${color}" stroke-width="${w}" points="${sweep.map((p) => `${tx(p.threshold).toFixed(1)},${ty(p[key]).toFixed(1)}`).join(" ")}" />`;
+  el.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" class="svg-chart">
+      <line x1="${padL}" y1="${padT + ch}" x2="${W - padR}" y2="${padT + ch}" stroke="rgba(148,163,184,0.28)" />
+      <text x="4" y="${padT + 8}" fill="#64748b" font-size="10">100%</text>
+      <text x="10" y="${padT + ch / 2 + 4}" fill="#64748b" font-size="10">50%</text>
+      <text x="14" y="${padT + ch}" fill="#64748b" font-size="10">0%</text>
+      ${poly("precision", "#10b981", 2.2)}
+      ${poly("recall", "#f59e0b", 2.2)}
+      ${poly("f1", "#6366f1", 2.8)}
+      <line x1="${tx(optThr).toFixed(1)}" y1="${padT}" x2="${tx(optThr).toFixed(1)}" y2="${padT + ch}" stroke="#10b981" stroke-dasharray="4 3" stroke-width="1.5" />
+      <line x1="${tx(curThr).toFixed(1)}" y1="${padT}" x2="${tx(curThr).toFixed(1)}" y2="${padT + ch}" stroke="#ef4444" stroke-dasharray="2 3" stroke-width="1.3" />
+      <text x="${tx(0.05)}" y="${H - 12}" fill="#94a3b8" font-size="10">0.05</text>
+      <text x="${tx(0.50)}" y="${H - 12}" text-anchor="middle" fill="#94a3b8" font-size="10">0.50</text>
+      <text x="${tx(0.95)}" y="${H - 12}" text-anchor="end" fill="#94a3b8" font-size="10">0.95</text>
+    </svg>
+    <div class="chart-legend-inline">
+      <span><i class="swatch" style="background:#10b981"></i>Precision (Opt ${optThr.toFixed(2)})</span>
+      <span><i class="swatch" style="background:#f59e0b"></i>Recall</span>
+      <span><i class="swatch" style="background:#6366f1"></i>F1-Score</span>
+      <span><i class="swatch" style="background:#ef4444"></i>Selected (${curThr.toFixed(2)})</span>
+    </div>
+  `;
+}
+
+function _renderEvalCm(m) {
+  $("evalCmTitle").textContent = `Confusion Matrix (Threshold = ${Number(m.threshold).toFixed(2)})`;
+  $("evalCmGrid").innerHTML = `
+    <div class="cm-cell cm-tn"><span class="cm-label">True Negative (Legit OK)</span><span class="cm-val">${m.tn.toLocaleString()}</span></div>
+    <div class="cm-cell cm-fp"><span class="cm-label">False Positive (False Alarm)</span><span class="cm-val">${m.fp.toLocaleString()}</span></div>
+    <div class="cm-cell cm-fn"><span class="cm-label">False Negative (Missed Fraud)</span><span class="cm-val">${m.fn.toLocaleString()}</span></div>
+    <div class="cm-cell cm-tp"><span class="cm-label">True Positive (Fraud Caught)</span><span class="cm-val">${m.tp.toLocaleString()}</span></div>
+  `;
+}
+
+async function submitEvalDataset(event) {
+  event.preventDefault();
+  const fileInput = $("evalFileInput");
+  const errBox = $("evalError");
+  errBox.classList.add("hidden");
+  if (!fileInput.files || !fileInput.files.length) {
+    errBox.textContent = "Choose a labeled CSV containing isFraud (0/1).";
+    errBox.classList.remove("hidden");
+    return;
+  }
+  const fd = new FormData();
+  fd.append("file", fileInput.files[0]);
+  fd.append("threshold", $("evalThresholdSlider").value);
+
+  const btn = $("evalSubmitBtn");
+  btn.disabled = true;
+  btn.textContent = "Evaluating…";
+  try {
+    const res = await fetch("/api/evaluate", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Evaluation failed.");
+    _lastEvalData = data;
+    const d = data.dataset;
+    const pr = data.pr_auc !== null ? data.pr_auc.toFixed(4) : "N/A";
+    const roc = data.roc_auc !== null ? data.roc_auc.toFixed(4) : "N/A";
+    $("evalDatasetSummary").textContent =
+      `${d.filename}: ${d.rows.toLocaleString()} rows (${d.fraud_count.toLocaleString()} fraud, ${d.fraud_rate_pct}%) · PR-AUC: ${pr} · ROC-AUC: ${roc}`;
+
+    const fp = data.fp_reduction || {};
+    const savedTxt = fp.fp_saved > 0
+      ? `Cuts False Positives by ${fp.fp_saved} (${fp.fp_saved_pct}% fewer!)`
+      : fp.fp_saved === 0 ? "Same False Positives as default" : "";
+    _renderEvalStatsBox("evalDefaultStats", data.at_default);
+    _renderEvalStatsBox("evalOptF1Stats", data.optimal_f1, savedTxt);
+    _renderEvalStatsBox("evalOptF2Stats", data.optimal_f2, "Prioritizes catching more fraud");
+    _renderEvalSweepSvg(data.sweep, data.optimal_f1.threshold, data.at_current.threshold);
+    _renderEvalCm(data.at_current);
+    $("evalResultsWrap").classList.remove("hidden");
+    showToast(`Evaluated ${d.rows.toLocaleString()} rows — PR-AUC ${pr}, Optimal Thr ${data.optimal_f1.threshold.toFixed(2)}`);
+  } catch (err) {
+    errBox.textContent = err.message || "Evaluation failed.";
+    errBox.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Evaluate Test Dataset";
+  }
+}
+
+function applyEvaluatedThreshold(highThr) {
+  const h = Math.max(0.15, Math.min(0.95, Number(highThr)));
+  const l = Math.max(0.05, Math.min(Number((h - 0.10).toFixed(2)), state.thresholds.low));
+  state.thresholds = { low: l, high: h };
+  saveThresholds();
+  syncThresholdUI();
+  showToast(`Applied live thresholds: LOW < ${Math.round(l * 100)}% | HIGH ≥ ${Math.round(h * 100)}%`);
 }
 
 /* Initialization */
@@ -1690,6 +1849,18 @@ function init() {
     };
     if (!state.authUser) { openLoginModal(doReload); return; }
     await doReload();
+  });
+
+  // Independent Test Dataset Evaluator & Threshold Optimizer
+  $("evalThresholdSlider").addEventListener("input", () => {
+    $("evalThresholdVal").textContent = Number($("evalThresholdSlider").value).toFixed(2);
+  });
+  $("evalForm").addEventListener("submit", submitEvalDataset);
+  $("applyOptF1Btn").addEventListener("click", () => {
+    if (_lastEvalData?.optimal_f1) applyEvaluatedThreshold(_lastEvalData.optimal_f1.threshold);
+  });
+  $("applyOptF2Btn").addEventListener("click", () => {
+    if (_lastEvalData?.optimal_f2) applyEvaluatedThreshold(_lastEvalData.optimal_f2.threshold);
   });
 
   loadHealth();

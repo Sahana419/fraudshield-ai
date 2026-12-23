@@ -102,7 +102,13 @@ from src.utils import (
 )
 
 WEB_DIR = PROJECT_ROOT / "web"
-WHITELISTED_PLOTS = {"confusion_matrix.png", "pr_curve.png"}
+WHITELISTED_PLOTS = {
+    "confusion_matrix.png",
+    "confusion_matrix_opt.png",
+    "pr_curve.png",
+    "roc_curve.png",
+    "threshold_curve.png",
+}
 MAX_BATCH_ROWS = 5000
 
 _STATE: dict[str, Any] = {
@@ -552,6 +558,149 @@ async def metrics(_request: Request) -> JSONResponse:
             "model_card": _build_model_card(bundle),
             "metrics": rows,
             "plots": plots,
+        }
+    )
+
+
+def _threshold_metrics(y_true: np.ndarray, probs: np.ndarray, threshold: float) -> dict[str, Any]:
+    preds = (probs >= threshold).astype(int)
+    tn = int(np.sum((y_true == 0) & (preds == 0)))
+    fp = int(np.sum((y_true == 0) & (preds == 1)))
+    fn = int(np.sum((y_true == 1) & (preds == 0)))
+    tp = int(np.sum((y_true == 1) & (preds == 1)))
+    total = max(1, tn + fp + fn + tp)
+    acc = (tp + tn) / total
+    prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+    f2 = (5 * prec * rec / (4 * prec + rec)) if (4 * prec + rec) > 0 else 0.0
+    fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
+    fnr = fn / (fn + tp) if (fn + tp) > 0 else 0.0
+    return {
+        "threshold": round(float(threshold), 3),
+        "tn": tn,
+        "fp": fp,
+        "fn": fn,
+        "tp": tp,
+        "accuracy": round(acc, 6),
+        "precision": round(prec, 6),
+        "recall": round(rec, 6),
+        "f1": round(f1, 6),
+        "f2": round(f2, 6),
+        "fpr": round(fpr, 6),
+        "fnr": round(fnr, 6),
+    }
+
+
+async def evaluate_dataset(request: Request) -> JSONResponse:
+    """Evaluate the loaded read-only model on an independent labeled CSV dataset."""
+    from sklearn.metrics import average_precision_score, roc_auc_score
+
+    bundle = _get_bundle()
+    if not bundle.is_ready:
+        return JSONResponse({"error": "Model artifacts are not loaded."}, status_code=503)
+
+    try:
+        form = await request.form()
+    except Exception as exc:
+        return JSONResponse({"error": f"Expected multipart/form-data upload: {exc}"}, status_code=400)
+
+    upload = form.get("file")
+    if upload is None or not hasattr(upload, "read"):
+        return JSONResponse({"error": "Upload a labeled CSV file under field 'file'."}, status_code=400)
+
+    threshold = float(_to_float(form.get("threshold", 0.50), 0.50))
+    threshold = max(0.01, min(0.99, threshold))
+
+    raw_bytes = await upload.read()
+    try:
+        df = pd.read_csv(io.BytesIO(raw_bytes))
+    except Exception as exc:
+        return JSONResponse({"error": f"Failed to parse CSV: {exc}"}, status_code=400)
+
+    if df.empty:
+        return JSONResponse({"error": "Uploaded CSV file is empty."}, status_code=400)
+
+    df.columns = [str(c).strip() for c in df.columns]
+    is_valid, missing_cols = validate_input_columns(df)
+    if not is_valid:
+        return JSONResponse({"error": f"Missing required PaySim columns: {missing_cols}"}, status_code=400)
+    if "isFraud" not in df.columns:
+        return JSONResponse({"error": "Independent evaluation CSV must include the target column 'isFraud' (0/1)."}, status_code=400)
+
+    truncated = False
+    max_eval = 50000
+    if len(df) > max_eval:
+        df = df.head(max_eval).copy()
+        truncated = True
+
+    df["isFraud"] = pd.to_numeric(df["isFraud"], errors="coerce")
+    df = df.dropna(subset=["isFraud"]).copy()
+    df["isFraud"] = df["isFraud"].astype(int)
+    df = df[df["isFraud"].isin([0, 1])].copy()
+    if df.empty:
+        return JSONResponse({"error": "No valid binary isFraud (0/1) rows found."}, status_code=400)
+
+    y_true = df["isFraud"].to_numpy(dtype=int)
+    feature_names = bundle.feature_names or []
+    scaled_df = prepare_input_df(df, feature_names, bundle.scaler)
+    probs = predict_fraud_proba(bundle.model, scaled_df)
+
+    has_both_classes = len(np.unique(y_true)) == 2
+    roc_auc = round(float(roc_auc_score(y_true, probs)), 6) if has_both_classes else None
+    pr_auc = round(float(average_precision_score(y_true, probs)), 6) if has_both_classes else None
+
+    sweep_thresholds = [round(t, 2) for t in np.arange(0.05, 0.96, 0.05)]
+    sweep = [_threshold_metrics(y_true, probs, t) for t in sweep_thresholds]
+    fine_thresholds = [round(t, 2) for t in np.arange(0.05, 0.99, 0.01)]
+    fine_sweep = [_threshold_metrics(y_true, probs, t) for t in fine_thresholds]
+
+    at_current = _threshold_metrics(y_true, probs, threshold)
+    at_default = _threshold_metrics(y_true, probs, 0.50)
+    opt_f1 = max(fine_sweep, key=lambda m: (m["f1"], m["precision"], -m["fp"]))
+    opt_f2 = max(fine_sweep, key=lambda m: (m["f2"], m["recall"], -m["fp"]))
+    low_fpr_candidates = [m for m in fine_sweep if m["fpr"] <= 0.0025]
+    opt_low_fpr = max(low_fpr_candidates, key=lambda m: (m["recall"], m["precision"])) if low_fpr_candidates else opt_f1
+
+    fp_saved = at_default["fp"] - opt_f1["fp"]
+    fp_saved_pct = round((fp_saved / at_default["fp"]) * 100.0, 1) if at_default["fp"] > 0 else 0.0
+
+    fraud_count = int(np.sum(y_true == 1))
+    legit_count = int(np.sum(y_true == 0))
+
+    log_audit(
+        "EVALUATE_DATASET",
+        user=_current_user(request),
+        target_type="model",
+        target_id=str(getattr(upload, "filename", "test.csv")),
+        details=f"rows={len(y_true)}, fraud={fraud_count}, PR-AUC={pr_auc}, ROC-AUC={roc_auc}, opt_F1_thr={opt_f1['threshold']}",
+        ip_address=_client_ip(request),
+    )
+
+    return JSONResponse(
+        {
+            "dataset": {
+                "filename": str(getattr(upload, "filename", "independent_test.csv")),
+                "rows": int(len(y_true)),
+                "fraud_count": fraud_count,
+                "legit_count": legit_count,
+                "fraud_rate_pct": round((fraud_count / len(y_true)) * 100.0, 4),
+                "truncated": truncated,
+            },
+            "roc_auc": roc_auc,
+            "pr_auc": pr_auc,
+            "at_current": at_current,
+            "at_default": at_default,
+            "optimal_f1": opt_f1,
+            "optimal_f2": opt_f2,
+            "optimal_low_fpr": opt_low_fpr,
+            "fp_reduction": {
+                "default_fp": at_default["fp"],
+                "optimal_fp": opt_f1["fp"],
+                "fp_saved": fp_saved,
+                "fp_saved_pct": fp_saved_pct,
+            },
+            "sweep": sweep,
         }
     )
 
@@ -1348,6 +1497,7 @@ routes = [
     Route("/api/health", health, methods=["GET"]),
     Route("/api/analytics", analytics, methods=["GET"]),
     Route("/api/metrics", metrics, methods=["GET"]),
+    Route("/api/evaluate", evaluate_dataset, methods=["POST"]),
     Route("/api/reload", reload_models, methods=["POST"]),
     Route("/api/analyze", analyze, methods=["POST"]),
     # On-demand single transaction report exports
